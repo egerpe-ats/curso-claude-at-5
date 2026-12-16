@@ -1,0 +1,36 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Glob|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/bloquear_lectura_env.sh\"",
+            "statusMessage": "Comprobando acceso a archivos .env..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/confirmar_seed.sh\"",
+            "statusMessage": "Comprobando si se lanza el seed..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/reescribir_comando_tests.js\"",
+            "statusMessage": "Comprobando si se lanzan los tests..."
+          }
+        ]
+      }
+    ]
+  }
+}
