@@ -2,6 +2,8 @@ import { Component, inject, computed, OnInit, OnDestroy } from '@angular/core';
 import { AuthStore } from '@resttek/web-shared';
 import { TableStore } from '../../store/table.store';
 import { Table, TableStatus } from '../../models/table.model';
+import { OrderStore } from '../../../orders/store/order.store';
+import { Order } from '../../../orders/models/order.model';
 
 @Component({
   selector: 'app-mesas',
@@ -12,6 +14,7 @@ import { Table, TableStatus } from '../../models/table.model';
 export class MesasComponent implements OnInit, OnDestroy {
   private readonly authStore = inject(AuthStore);
   readonly tableStore = inject(TableStore);
+  private readonly orderStore = inject(OrderStore);
 
   readonly statuses: TableStatus[] = ['libre', 'ocupada', 'reservada'];
 
@@ -19,15 +22,26 @@ export class MesasComponent implements OnInit, OnDestroy {
     () => this.tableStore.tables().filter(table => table.status === 'libre').length
   );
 
+  readonly ordersByTable = computed(() => {
+    const byTable = new Map<string, Order[]>();
+    for (const order of this.orderStore.orders()) {
+      if (!order.tableId) continue;
+      byTable.set(order.tableId, [...(byTable.get(order.tableId) ?? []), order]);
+    }
+    return byTable;
+  });
+
   ngOnInit(): void {
     const restaurantId = this.authStore.user()?.restaurantId;
     if (restaurantId) {
       this.tableStore.startPolling(restaurantId);
+      this.orderStore.startPolling(restaurantId);
     }
   }
 
   ngOnDestroy(): void {
     this.tableStore.stopPolling();
+    this.orderStore.stopPolling();
   }
 
   changeStatus(table: Table, event: Event): void {
