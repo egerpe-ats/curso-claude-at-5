@@ -3,6 +3,12 @@ import { Table } from '@table/domain/Table.js'
 
 export class MockTableRepository implements ITableRepository {
     private tables: Map<string, Table> = new Map()
+    private occupyShouldFail = false
+
+    // Simula una carrera: la próxima llamada a occupyIfFree devuelve false.
+    failNextOccupy(): void {
+        this.occupyShouldFail = true
+    }
 
     async findById(id: string): Promise<Table | null> {
         const table = this.tables.get(id)
@@ -34,6 +40,10 @@ export class MockTableRepository implements ITableRepository {
     }
 
     async occupyIfFree(table: Table): Promise<boolean> {
+        if (this.occupyShouldFail) {
+            this.occupyShouldFail = false
+            return false
+        }
         const stored = this.tables.get(table.id)
         if (!stored || stored.status !== 'libre') return false
         this.tables.set(table.id, this.clone(table))
