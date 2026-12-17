@@ -158,11 +158,35 @@ const seed = async () => {
 
         console.log('Restaurant 2 dishes created: 1 dish + 1 drink')
 
+        const tablesSeed: { restaurantId: string; number: number; description: string | null; capacity: number; status: string }[] = [
+            { restaurantId: 'rest-1', number: 1, description: 'Terraza', capacity: 2, status: 'libre' },
+            { restaurantId: 'rest-1', number: 2, description: 'Terraza', capacity: 2, status: 'libre' },
+            { restaurantId: 'rest-1', number: 3, description: 'Junto a la ventana', capacity: 4, status: 'reservada' },
+            { restaurantId: 'rest-1', number: 4, description: 'Junto a la ventana', capacity: 4, status: 'libre' },
+            { restaurantId: 'rest-1', number: 5, description: 'Salón principal', capacity: 6, status: 'ocupada' },
+            { restaurantId: 'rest-1', number: 6, description: 'Salón principal', capacity: 4, status: 'libre' },
+            { restaurantId: 'rest-1', number: 7, description: 'Salón principal', capacity: 6, status: 'reservada' },
+            { restaurantId: 'rest-1', number: 8, description: 'Sala privada', capacity: 8, status: 'libre' },
+            { restaurantId: 'rest-2', number: 1, description: null, capacity: 2, status: 'libre' },
+            { restaurantId: 'rest-2', number: 2, description: null, capacity: 4, status: 'libre' },
+            { restaurantId: 'rest-2', number: 3, description: null, capacity: 4, status: 'ocupada' },
+            { restaurantId: 'rest-2', number: 4, description: 'Barra', capacity: 6, status: 'libre' }
+        ]
+        for (const t of tablesSeed) {
+            const now = new Date().toISOString()
+            await dbConfig.run(`
+                INSERT OR IGNORE INTO tables (id, restaurant_id, number, description, capacity, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `, [`${t.restaurantId}-table-${t.number}`, t.restaurantId, t.number, t.description, t.capacity, t.status, now, now])
+        }
+
+        console.log('Tables created: 8 in restaurant 1 + 4 in restaurant 2')
+
         const order1Id = randomUUID()
         await dbConfig.run(`
             INSERT OR IGNORE INTO orders (id, restaurant_id, table_id, client_id, created_at)
             VALUES (?, ?, ?, ?, ?)
-        `, [order1Id, 'rest-1', '5', null, new Date().toISOString()])
+        `, [order1Id, 'rest-1', 'rest-1-table-5', null, new Date().toISOString()])
 
         for (let i = 0; i < 2; i++) {
             await dbConfig.run(`
