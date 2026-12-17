@@ -3,6 +3,7 @@ import cors from 'cors'
 import authRoutes from '@employee/infrastructure/http/auth.routes.js'
 import employeeRoutes from '@employee/infrastructure/http/employee.routes.js'
 import restaurantEmployeeRoutes from '@employee/infrastructure/http/restaurant-employee.routes.js'
+import tableRoutes from '@table/infrastructure/http/table.routes.js'
 import restaurantRoutes from '@routes/restaurant.routes.js'
 import ingredientRoutes from '@routes/ingredient.routes.js'
 import dishRoutes from '@routes/dish.routes.js'
@@ -25,6 +26,7 @@ app.use('/api/v1/restaurants', restaurantRoutes)
 app.use('/api/v1/restaurants/:restaurantId/ingredients', ingredientRoutes)
 app.use('/api/v1/restaurants/:restaurantId/dishes', dishRoutes)
 app.use('/api/v1/restaurants/:restaurantId/employees', restaurantEmployeeRoutes)
+app.use('/api/v1/restaurants/:restaurantId/tables', tableRoutes)
 
 app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' })
