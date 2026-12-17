@@ -47,3 +47,43 @@ describe('OrderService.updateItemStatus', () => {
             .rejects.toThrow(InvalidOrderStatusError)
     })
 })
+
+describe('OrderService.create', () => {
+    class RepoWithTableNumber extends MockOrderRepository {
+        override async findById(id: string): Promise<Order | null> {
+            const order = await super.findById(id)
+            return order ? { ...order, tableNumber: 5 } : null
+        }
+    }
+
+    it('should return the created order as stored, including the table number', async () => {
+        const service = new OrderService(new RepoWithTableNumber())
+
+        const order = await service.create({
+            restaurantId: 'rest-1',
+            tableId: 'table-1',
+            clientId: 'client-1',
+            items: [{ dishId: 'dish-1', quantity: 2, notes: null }]
+        })
+
+        expect(order.tableId).toBe('table-1')
+        expect(order.tableNumber).toBe(5)
+        expect(order.items).toHaveLength(2)
+    })
+
+    it('should keep returning the order when the repository cannot read it back', async () => {
+        const repo = new MockOrderRepository()
+        repo.findById = async () => null
+        const service = new OrderService(repo)
+
+        const order = await service.create({
+            restaurantId: 'rest-1',
+            tableId: null,
+            clientId: null,
+            items: [{ dishId: 'dish-1', quantity: 1, notes: null }]
+        })
+
+        expect(order.restaurantId).toBe('rest-1')
+        expect(order.items).toHaveLength(1)
+    })
+})

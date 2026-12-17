@@ -1,7 +1,8 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { LoginComponent } from '@resttek/web-shared';
 import { ShellComponent } from './core/layout/shell.component';
-import { authGuard } from '@resttek/web-shared';
+import { authGuard, AuthStore } from '@resttek/web-shared';
 
 export const routes: Routes = [
   {
@@ -29,6 +30,15 @@ export const routes: Routes = [
       {
         path: 'salon',
         loadComponent: () => import('./features/orders/pages/salon/salon.component').then(m => m.SalonComponent),
+      },
+      {
+        path: 'mesas',
+        // Los cocineros no ven las mesas: se les redirige a su pantalla.
+        canActivate: [() => {
+          const role = inject(AuthStore).user()?.role;
+          return role === 'cocinero' ? inject(Router).createUrlTree(['/cocina']) : true;
+        }],
+        loadComponent: () => import('./features/tables/pages/mesas/mesas.component').then(m => m.MesasComponent),
       }
     ]
   },

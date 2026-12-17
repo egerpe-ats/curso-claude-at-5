@@ -47,7 +47,8 @@ export class OrderService {
 
         await this.orderRepository.create(order)
 
-        return order
+        // Se relee para devolver también los datos de las tablas relacionadas (p. ej. tableNumber)
+        return (await this.orderRepository.findById(order.id)) ?? order
     }
 
     async listActive(restaurantId: string): Promise<Order[]> {

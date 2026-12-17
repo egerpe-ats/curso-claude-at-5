@@ -162,3 +162,56 @@ export class OrderNotFoundError extends AppError {
   }
 }
 
+export class InvalidTableStatusError extends AppError {
+  constructor(message?: string) {
+    super(message ?? 'Invalid table status')
+  }
+}
+
+export class InvalidTableNumberError extends AppError {
+  constructor() {
+    super('Table number must be an integer greater than or equal to 1')
+  }
+}
+
+export class InvalidTableCapacityError extends AppError {
+  constructor() {
+    super('Table capacity must be an integer greater than or equal to 1')
+  }
+}
+
+export class InvalidPeopleCountError extends AppError {
+  constructor() {
+    super('Number of people must be an integer greater than or equal to 1')
+  }
+}
+
+export class TableCapacityExceededError extends AppError {
+  constructor() {
+    super('The number of people exceeds the table capacity')
+  }
+}
+
+export class TableNotAvailableError extends AppError {
+  constructor() {
+    super('The table is not available')
+  }
+}
+
+export class TableNumberAlreadyExistsError extends AppError {
+  constructor() {
+    super('A table with that number already exists in this restaurant')
+  }
+}
+
+export class TableNotFoundError extends AppError {
+  constructor() {
+    super('Table not found')
+  }
+}
+
+export class TableOccupiedError extends AppError {
+  constructor() {
+    super('An occupied table cannot be deleted')
+  }
+}

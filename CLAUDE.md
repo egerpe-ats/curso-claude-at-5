@@ -32,14 +32,14 @@ Express 5 + TypeScript (ESM) + SQLite (`sqlite3`, fichero `packages/api/resttek.
 
 **Conviven dos estilos arquitectónicos; identifica cuál aplica antes de editar:**
 
-1. **Hexagonal + DDD**, solo para el contexto `src/contexts/employee/` (domain / application / infrastructure). `Employee` es la única entidad real: constructor privado + `Employee.create()` con las validaciones. Casos de uso de una sola acción (`execute()`), interfaces con prefijo `I` (`IEmployeeRepository`). `contexts/shared/` guarda el value object `Email`, los middlewares y el `errorHandler`.
-2. **Por capas** para `restaurant`, `dish`, `ingredient` y `order`: `models/`, `repositories/`, `services/`, `controllers/`, `routes/`, con un fichero por dominio. Aquí no hay entidades con comportamiento: son interfaces planas, y la validación está en los servicios y en funciones `normalizeX()` de los modelos. La interfaz del repositorio va sin prefijo `I` y en el mismo fichero que su implementación SQLite.
+1. **Hexagonal + DDD** para los contextos `src/contexts/employee/` y `src/contexts/table/` (domain / application / infrastructure). **Es el estilo para los dominios nuevos**: cada uno es un contexto con su alias `@<contexto>/*` en tsconfig. Las entidades (`Employee`, `Table`) tienen constructor privado + `create()` con las validaciones, y value objects que validan en su constructor. Casos de uso de una sola acción (`execute()`), interfaces con prefijo `I` (`IEmployeeRepository`, `ITableRepository`). `contexts/shared/` guarda el value object `Email`, los middlewares y el `errorHandler`.
+2. **Por capas** para `restaurant`, `dish`, `ingredient` y `order` (dominios anteriores, sin migrar): `models/`, `repositories/`, `services/`, `controllers/`, `routes/`, con un fichero por dominio. Aquí no hay entidades con comportamiento: son interfaces planas, y la validación está en los servicios y en funciones `normalizeX()` de los modelos. La interfaz del repositorio va sin prefijo `I` y en el mismo fichero que su implementación SQLite.
 
-Cableado de dependencias: se hace dentro de cada fichero de rutas (repo → service → controller). `employee` lo centraliza en `infrastructure/http/dependencies.ts`. Los routers anidados bajo `/restaurants/:restaurantId/...` necesitan `Router({ mergeParams: true })`.
+Cableado de dependencias: se hace dentro de cada fichero de rutas (repo → service → controller). Los contextos hexagonales (`employee`, `table`) lo centralizan en `infrastructure/http/dependencies.ts`. Los routers anidados bajo `/restaurants/:restaurantId/...` necesitan `Router({ mergeParams: true })`.
 
 Convenciones:
 - Los repositorios SQLite renombran snake_case a camelCase con alias en el SQL.
-- Hay mocks de repositorios en `repositories/mocks/` y `contexts/employee/application/mocks/`, y los tests de servicios los usan.
+- Hay mocks de repositorios en `repositories/mocks/` y en `contexts/<contexto>/application/mocks/`, y los tests de servicios y casos de uso los usan.
 - Los endpoints cuelgan de `/api/v1`. `/health` es la excepción. Hay rutas públicas en `/api/v1/public/...` para la app de clientes. El control de acceso es `authenticate` + `authorize([...roles])` (roles: admin, manager, camarero, cocinero, cliente). `GET /restaurants` filtra por `req.user.restaurantId` si el usuario no es admin. La lista completa de endpoints está en `docs/arquitectura/arquitectura-api.md`.
 
 ## Arquitectura del frontend
