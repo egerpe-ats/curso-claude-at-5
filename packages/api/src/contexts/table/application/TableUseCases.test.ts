@@ -1,9 +1,13 @@
 import { MockTableRepository } from '@table/application/mocks/MockTableRepository.js'
 import { CreateTableUseCase } from '@table/application/CreateTableUseCase.js'
 import { UpdateTableUseCase } from '@table/application/UpdateTableUseCase.js'
+import { ListTablesUseCase } from '@table/application/ListTablesUseCase.js'
+import { GetTableUseCase } from '@table/application/GetTableUseCase.js'
+import { DeleteTableUseCase } from '@table/application/DeleteTableUseCase.js'
 import {
     TableNumberAlreadyExistsError,
     TableNotFoundError,
+    TableOccupiedError,
     InvalidTableNumberError,
     InvalidTableCapacityError
 } from '@errors/DomainErrors.js'
@@ -13,11 +17,17 @@ describe('Table Application Use Cases', () => {
     let tableRepo: MockTableRepository
     let createTableUseCase: CreateTableUseCase
     let updateTableUseCase: UpdateTableUseCase
+    let listTablesUseCase: ListTablesUseCase
+    let getTableUseCase: GetTableUseCase
+    let deleteTableUseCase: DeleteTableUseCase
 
     beforeEach(() => {
         tableRepo = new MockTableRepository()
         createTableUseCase = new CreateTableUseCase(tableRepo)
         updateTableUseCase = new UpdateTableUseCase(tableRepo)
+        listTablesUseCase = new ListTablesUseCase(tableRepo)
+        getTableUseCase = new GetTableUseCase(tableRepo)
+        deleteTableUseCase = new DeleteTableUseCase(tableRepo)
     })
 
     describe('CreateTableUseCase', () => {
@@ -138,6 +148,76 @@ describe('Table Application Use Cases', () => {
                     restaurantId: 'r2', id: table.id, number: 1, description: null, capacity: 2, status: 'libre'
                 })
             ).rejects.toThrow(TableNotFoundError)
+        })
+    })
+
+    describe('ListTablesUseCase', () => {
+        it('should return the tables of the restaurant ordered by number', async () => {
+            await createTableUseCase.execute({ restaurantId: 'r1', number: 2, capacity: 2 })
+            await createTableUseCase.execute({ restaurantId: 'r1', number: 1, capacity: 4 })
+            await createTableUseCase.execute({ restaurantId: 'r2', number: 1, capacity: 4 })
+
+            const result = await listTablesUseCase.execute('r1')
+
+            expect(result.map(t => t.number)).toEqual([1, 2])
+            expect(result.every(t => t.restaurantId === 'r1')).toBe(true)
+        })
+
+        it('should return an empty list when the restaurant has no tables', async () => {
+            expect(await listTablesUseCase.execute('r1')).toEqual([])
+        })
+    })
+
+    describe('GetTableUseCase', () => {
+        it('should return the table', async () => {
+            const table = await createTableUseCase.execute({ restaurantId: 'r1', number: 1, capacity: 2 })
+
+            const result = await getTableUseCase.execute('r1', table.id)
+
+            expect(result.id).toBe(table.id)
+        })
+
+        it('should throw TableNotFoundError when the table does not exist', async () => {
+            await expect(getTableUseCase.execute('r1', 'missing')).rejects.toThrow(TableNotFoundError)
+        })
+
+        it('should throw TableNotFoundError when the table belongs to another restaurant', async () => {
+            const table = await createTableUseCase.execute({ restaurantId: 'r1', number: 1, capacity: 2 })
+
+            await expect(getTableUseCase.execute('r2', table.id)).rejects.toThrow(TableNotFoundError)
+        })
+    })
+
+    describe('DeleteTableUseCase', () => {
+        it('should delete a free table', async () => {
+            const table = await createTableUseCase.execute({ restaurantId: 'r1', number: 1, capacity: 2 })
+
+            await deleteTableUseCase.execute('r1', table.id)
+
+            expect(await tableRepo.findById(table.id)).toBeNull()
+        })
+
+        it('should delete a reserved table', async () => {
+            const table = await createTableUseCase.execute({ restaurantId: 'r1', number: 1, capacity: 2, status: 'reservada' })
+
+            await deleteTableUseCase.execute('r1', table.id)
+
+            expect(await tableRepo.findById(table.id)).toBeNull()
+        })
+
+        it('should throw TableNotFoundError when the table does not exist or is of another restaurant', async () => {
+            const table = await createTableUseCase.execute({ restaurantId: 'r1', number: 1, capacity: 2 })
+
+            await expect(deleteTableUseCase.execute('r1', 'missing')).rejects.toThrow(TableNotFoundError)
+            await expect(deleteTableUseCase.execute('r2', table.id)).rejects.toThrow(TableNotFoundError)
+            expect(await tableRepo.findById(table.id)).not.toBeNull()
+        })
+
+        it('should throw TableOccupiedError when the table is occupied', async () => {
+            const table = await createTableUseCase.execute({ restaurantId: 'r1', number: 1, capacity: 2, status: 'ocupada' })
+
+            await expect(deleteTableUseCase.execute('r1', table.id)).rejects.toThrow(TableOccupiedError)
+            expect(await tableRepo.findById(table.id)).not.toBeNull()
         })
     })
 })
