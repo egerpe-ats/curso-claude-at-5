@@ -99,4 +99,43 @@ describe('SqliteTableRepository (Integration)', () => {
         await repo.delete('t2')
         expect(await repo.findById('t2')).toBeNull()
     })
+
+    describe('occupyIfFree', () => {
+        it('should occupy and return true when the table is free in the database', async () => {
+            await repo.save(buildTable({ id: 'o1', number: 20, capacity: 4, status: 'libre' }))
+            const table = (await repo.findById('o1'))!
+            table.occupy(2)
+
+            const occupied = await repo.occupyIfFree(table)
+
+            expect(occupied).toBe(true)
+            const found = await repo.findById('o1')
+            expect(found?.status).toBe('ocupada')
+            expect(found?.updatedAt).toBe(table.updatedAt)
+        })
+
+        it('should return false and change nothing when the table is already occupied', async () => {
+            await repo.save(buildTable({ id: 'o2', number: 21, capacity: 4, status: 'libre' }))
+            const table = (await repo.findById('o2'))!
+            table.occupy(2)
+            await db.run("UPDATE tables SET status = 'ocupada', updated_at = '2026-05-05T00:00:00.000Z' WHERE id = ?", ['o2'])
+
+            const occupied = await repo.occupyIfFree(table)
+
+            expect(occupied).toBe(false)
+            const found = await repo.findById('o2')
+            expect(found?.status).toBe('ocupada')
+            expect(found?.updatedAt).toBe('2026-05-05T00:00:00.000Z')
+        })
+
+        it('should return false and keep the status when the table is reserved', async () => {
+            await repo.save(buildTable({ id: 'o3', number: 22, capacity: 4, status: 'libre' }))
+            const table = (await repo.findById('o3'))!
+            table.occupy(2)
+            await db.run("UPDATE tables SET status = 'reservada' WHERE id = ?", ['o3'])
+
+            expect(await repo.occupyIfFree(table)).toBe(false)
+            expect((await repo.findById('o3'))?.status).toBe('reservada')
+        })
+    })
 })

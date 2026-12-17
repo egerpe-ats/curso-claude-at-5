@@ -43,6 +43,14 @@ export class SqliteTableRepository implements ITableRepository {
         await this.db.run('DELETE FROM tables WHERE id = ?', [id])
     }
 
+    async occupyIfFree(table: Table): Promise<boolean> {
+        const result = await this.db.run(
+            "UPDATE tables SET status = 'ocupada', updated_at = ? WHERE id = ? AND status = 'libre'",
+            [table.updatedAt, table.id]
+        )
+        return result.changes === 1
+    }
+
     private mapToDomain(row: any): Table {
         return Table.create({
             id: row.id,
