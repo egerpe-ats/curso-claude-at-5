@@ -1,5 +1,6 @@
 import { Component, inject, OnInit, signal, computed } from '@angular/core'
-import { ActivatedRoute, RouterLink } from '@angular/router'
+import { HttpErrorResponse } from '@angular/common/http'
+import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { LucideAngularModule } from 'lucide-angular'
 import { RestaurantService } from '../../core/services/restaurant.service'
 import { TableService } from '../../core/services/table.service'
@@ -47,6 +48,8 @@ const MAX_SEATS_PER_SIDE = 6
       } @else if (error()) {
         <div class="alert-error">{{ error() }}</div>
       } @else {
+       <div class="selection-layout">
+        <div class="selection-main">
         <div class="card people-card">
           <div class="form-group people-field">
             <label for="people">Número de personas</label>
@@ -73,7 +76,7 @@ const MAX_SEATS_PER_SIDE = 6
           <li><span class="legend-box tuya"></span>Tu mesa</li>
         </ul>
 
-        <section class="card tables-card" aria-labelledby="tables-title">
+        <section class="card" aria-labelledby="tables-title">
           <div class="tables-header">
             <h2 id="tables-title">Mesas del restaurante</h2>
             <span class="tables-count">{{ tables().length }} {{ tables().length === 1 ? 'mesa' : 'mesas' }} · {{ freeCount() }} {{ freeCount() === 1 ? 'libre' : 'libres' }}</span>
@@ -100,7 +103,7 @@ const MAX_SEATS_PER_SIDE = 6
                       @for (s of seatsTop(table); track $index) { <i class="seat"></i> }
                     </span>
                     <span class="table-body">
-                      <strong class="table-number">M{{ table.number }}</strong>
+                      <strong>M{{ table.number }}</strong>
                       <span class="table-capacity">
                         <lucide-icon name="user" [size]="12"></lucide-icon>
                         {{ table.capacity }}
@@ -116,218 +119,95 @@ const MAX_SEATS_PER_SIDE = 6
             </div>
           }
         </section>
+        </div>
+
+        <aside class="card your-table" aria-labelledby="your-table-title">
+          <h2 id="your-table-title">Tu mesa</h2>
+          @if (selectedTable(); as table) {
+            <div class="your-table-info">
+              <strong>Mesa M{{ table.number }}</strong>
+              <span>Capacidad: {{ table.capacity }} {{ table.capacity === 1 ? 'persona' : 'personas' }}</span>
+              <span>Vais: {{ people() }} {{ people() === 1 ? 'persona' : 'personas' }}</span>
+              @if (table.description) {
+                <span class="people-help">{{ table.description }}</span>
+              }
+            </div>
+          } @else {
+            <div class="your-table-empty">
+              <lucide-icon name="armchair" [size]="24"></lucide-icon>
+              <p>Elige una mesa libre para continuar.</p>
+            </div>
+          }
+          @if (occupyError()) {
+            <p class="error-msg" role="alert">{{ occupyError() }}</p>
+          }
+          <button type="button" class="btn btn-primary continue-btn"
+                  [disabled]="!selectedTable() || occupying()"
+                  (click)="continue()">
+            {{ occupying() ? 'Reservando mesa...' : 'Continuar a la carta' }}
+          </button>
+        </aside>
+       </div>
       }
     </div>
   `,
   styles: [`
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-    }
-    .header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-    .back-link {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-      display: inline-block;
-    }
-    .stepper {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      list-style: none;
-      padding: 0;
-      margin: 0;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-    .step {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .step-dot {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      border: 1px solid var(--border-color);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-    }
-    .step.done .step-dot {
-      background: var(--green-glow);
-      border-color: var(--green-dark);
-      color: var(--green-light);
-    }
-    .step.current {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-    .step.current .step-dot {
-      background: var(--green-medium);
-      border-color: var(--green-medium);
-      color: var(--bg-primary);
-    }
-    .step-line {
-      width: 32px;
-      height: 1px;
-      background: var(--border-color);
-    }
-    .people-card {
-      display: flex;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-bottom: 16px;
-    }
-    .people-field {
-      margin: 0;
-      width: 200px;
-    }
-    .people-help {
-      color: var(--text-secondary);
-      font-size: 13px;
-      margin: 0 0 10px;
-    }
-    .people-help.invalid {
-      color: var(--red);
-    }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      list-style: none;
-      padding: 0;
-      margin: 0 0 16px;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-    .legend li {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .legend-box {
-      width: 22px;
-      height: 14px;
-      border-radius: 4px;
-      border: 2px solid var(--border-color);
-      display: inline-block;
-    }
-    .legend-box.libre { border-color: var(--green-medium); background: rgba(34, 197, 94, 0.12); }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header-row { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; }
+    .back-link { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; display: inline-block; }
+    .stepper, .step, .legend li { display: flex; align-items: center; gap: 12px; }
+    .stepper { list-style: none; padding: 0; margin: 0; font-size: 13px; color: var(--text-secondary); }
+    .step-dot { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+    .step.done .step-dot { background: var(--green-glow); border-color: var(--green-dark); color: var(--green-light); }
+    .step.current { color: var(--text-primary); font-weight: 600; }
+    .step.current .step-dot { background: var(--green-medium); border-color: var(--green-medium); color: var(--bg-primary); }
+    .step-line { width: 32px; height: 1px; background: var(--border-color); }
+    .selection-layout { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
+    @media (max-width: 900px) { .selection-layout { grid-template-columns: 1fr; } }
+    .your-table { position: sticky; top: 84px; }
+    .your-table h2, .tables-header h2 { font-size: 16px; font-weight: 600; }
+    .your-table h2 { margin-bottom: 16px; }
+    .your-table-info, .your-table-empty { display: flex; flex-direction: column; gap: 6px; padding: 16px; margin-bottom: 16px; border: 1px dashed var(--border-color); border-radius: var(--radius); font-size: 14px; color: var(--text-secondary); }
+    .your-table-empty { align-items: center; text-align: center; }
+    .continue-btn { width: 100%; justify-content: center; }
+    .continue-btn:disabled { opacity: 0.5; }
+    .error-msg { color: var(--red); font-size: 13px; margin-bottom: 12px; }
+    .people-card { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+    .people-field { width: 200px; }
+    .people-help { color: var(--text-secondary); font-size: 13px; margin: 0 0 10px; }
+    .people-help.invalid { color: var(--red); }
+    .legend { display: flex; flex-wrap: wrap; gap: 20px; list-style: none; padding: 0; margin: 0 0 16px; font-size: 13px; color: var(--text-secondary); }
+    .legend-box { width: 22px; height: 14px; border-radius: 4px; border: 2px solid var(--border-color); }
+    .legend-box.libre { border-color: var(--green-medium); background: var(--green-glow); }
     .legend-box.reservada { border: 2px dashed var(--yellow); background: rgba(250, 204, 21, 0.1); }
     .legend-box.ocupada { background: var(--bg-hover); }
     .legend-box.tuya { background: var(--green-medium); border-color: var(--green-medium); }
-    .tables-card {
-      padding: 24px;
-    }
-    .tables-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 24px;
-    }
-    .tables-header h2 {
-      font-size: 16px;
-      font-weight: 600;
-    }
-    .tables-count {
-      color: var(--text-secondary);
-      font-size: 13px;
-    }
-    .tables-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 28px 16px;
-    }
-    .table-cell {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
-    .table-btn {
-      min-width: 76px;
-      padding: 4px 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      background: none;
-      border: none;
-      color: var(--text-primary);
-      cursor: pointer;
-    }
-    .table-btn:disabled {
-      cursor: not-allowed;
-    }
-    .table-body {
-      min-width: 76px;
-      padding: 8px 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      border-radius: var(--radius-sm);
-      border: 2px solid var(--border-color);
-      background: var(--bg-hover);
-      transition: all var(--transition);
-    }
-    .table-number {
-      font-size: 15px;
-    }
-    .table-capacity {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-    .seats {
-      display: flex;
-      gap: 4px;
-      min-height: 5px;
-    }
-    .seat {
-      width: 14px;
-      height: 5px;
-      border-radius: 3px;
-      background: var(--border-color);
-    }
-    .table-btn.libre .table-body { border-color: var(--green-medium); background: rgba(34, 197, 94, 0.12); }
-    .table-btn.libre .seat { background: var(--green-medium); }
-    .table-btn.libre:not(:disabled):hover .table-body { background: var(--green-glow); }
-    .table-btn.libre:disabled { opacity: 0.45; }
-    .table-btn.reservada .table-body { border: 2px dashed var(--yellow); background: rgba(250, 204, 21, 0.1); }
-    .table-btn.reservada .seat { background: var(--yellow); }
-    .table-btn.ocupada .table-body { background: var(--bg-card); color: var(--text-muted); }
-    .table-btn.ocupada .table-number { color: var(--text-secondary); }
-    .table-btn.tuya .table-body { background: var(--green-medium); border-color: var(--green-medium); color: var(--bg-primary); }
-    .table-btn.tuya .table-capacity { color: var(--bg-primary); }
-    .table-btn.tuya .seat { background: var(--green-light); }
-    .table-btn:focus-visible .table-body {
-      outline: 2px solid var(--border-focus);
-      outline-offset: 2px;
-    }
-    .table-status {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-    .table-status.libre { color: var(--green-light); }
+    .tables-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 24px; }
+    .tables-count { color: var(--text-secondary); font-size: 13px; }
+    .tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 16px; }
+    .table-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .table-btn { padding: 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: var(--text-primary); cursor: pointer; }
+    .table-btn:disabled, .continue-btn:disabled { cursor: not-allowed; }
+    .table-body { min-width: 76px; padding: 8px 12px; display: flex; flex-direction: column; align-items: center; border-radius: var(--radius-sm); border: 2px solid var(--border-color); background: var(--bg-hover); }
+    .table-capacity { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; opacity: 0.8; }
+    .seats { display: flex; gap: 4px; min-height: 5px; }
+    .seat { width: 14px; height: 5px; border-radius: 3px; background: var(--border-color); }
+    .libre .table-body { border-color: var(--green-medium); background: var(--green-glow); }
+    .libre .seat { background: var(--green-medium); }
+    .libre:disabled { opacity: 0.45; }
+    .reservada .table-body { border-style: dashed; border-color: var(--yellow); background: rgba(250, 204, 21, 0.1); }
+    .reservada .seat { background: var(--yellow); }
+    .ocupada .table-body { background: var(--bg-card); }
+    .tuya .table-body { background: var(--green-medium); border-color: var(--green-medium); color: var(--bg-primary); }
+    .table-btn:focus-visible .table-body { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+    .table-status { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .table-status.libre, .table-status.tuya { color: var(--green-light); }
     .table-status.reservada { color: var(--yellow); }
-    .table-status.tuya { color: var(--green-light); }
   `]
 })
 export class TableSelectionComponent implements OnInit {
   private readonly route = inject(ActivatedRoute)
+  private readonly router = inject(Router)
   private readonly restaurantService = inject(RestaurantService)
   private readonly tableService = inject(TableService)
   readonly cartStore = inject(CartStore)
@@ -340,11 +220,15 @@ export class TableSelectionComponent implements OnInit {
   readonly error = signal<string | null>(null)
   readonly people = signal<number | null>(2)
   readonly selectedId = signal<string | null>(null)
+  readonly occupying = signal(false)
+  readonly occupyError = signal<string | null>(null)
 
   readonly peopleValid = computed(() => {
     const p = this.people()
     return p !== null && Number.isInteger(p) && p >= 1
   })
+
+  readonly selectedTable = computed(() => this.tables().find(t => t.id === this.selectedId()) ?? null)
 
   readonly freeCount = computed(() => this.tables().filter(t => t.status === 'libre').length)
 
@@ -378,6 +262,7 @@ export class TableSelectionComponent implements OnInit {
   onPeopleInput(event: Event): void {
     const raw = (event.target as HTMLInputElement).value
     this.people.set(raw === '' ? null : Number(raw))
+    this.occupyError.set(null)
     this.dropInvalidSelection()
   }
 
@@ -415,7 +300,41 @@ export class TableSelectionComponent implements OnInit {
 
   toggle(table: PublicTable): void {
     if (!this.isSelectable(table)) return
+    this.occupyError.set(null)
     this.selectedId.set(this.selectedId() === table.id ? null : table.id)
+  }
+
+  continue(): void {
+    const table = this.selectedTable()
+    const people = this.people()
+    if (!table || people === null || !this.isSelectable(table) || this.occupying()) return
+
+    this.occupying.set(true)
+    this.occupyError.set(null)
+    this.tableService.occupy(this.restaurantId, table.id, people).subscribe({
+      next: (occupied) => {
+        this.cartStore.selectTable({
+          restaurantId: this.restaurantId,
+          tableId: occupied.id,
+          number: occupied.number,
+          people
+        })
+        this.occupying.set(false)
+        this.router.navigate(['/restaurants', this.restaurantId])
+      },
+      error: (err: HttpErrorResponse) => {
+        this.occupying.set(false)
+        if (err.status === 409) {
+          this.occupyError.set('Esa mesa acaba de ocuparse, elige otra')
+          this.selectedId.set(null)
+          this.loadTables()
+        } else if (err.status === 400) {
+          this.occupyError.set(err.error?.message ?? 'La mesa no tiene capacidad suficiente')
+        } else {
+          this.occupyError.set('No se pudo ocupar la mesa. Inténtalo de nuevo.')
+        }
+      }
+    })
   }
 
   // Si la mesa elegida deja de ser elegible (más personas o cambio de estado), se deselecciona
