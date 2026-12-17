@@ -52,15 +52,16 @@ src/app/
 ├── app.routes.ts
 ├── core/
 │   ├── layout/            → shell.component.ts
-│   ├── models/            → dish, order, restaurant
-│   ├── services/          → dish, order, restaurant
+│   ├── models/            → dish, order, restaurant, table
+│   ├── services/          → dish, order, restaurant, table
 │   └── store/             → cart.store.ts
 └── features/
     ├── cart/cart.component.ts
     ├── menu/restaurant-menu.component.ts
     ├── orders/my-orders.component.ts
     ├── orders/order-detail.component.ts
-    └── restaurants/restaurant-list.component.ts
+    ├── restaurants/restaurant-list.component.ts
+    └── tables/table-selection.component.ts
 ```
 
 Ninguna de las tres aplicaciones tiene carpeta `shared/` propia: lo compartido vive en `@resttek/web-shared`.
@@ -107,14 +108,20 @@ export class DishStore {
 Caso particular en `web-empleados`:
 
 - `OrderStore` añade **polling cada 30 s** con `startPolling()` / `stopPolling()`, ya que la API no tiene websockets.
+- `TableStore` (`features/tables/store/`) hace lo mismo con las mesas, y la página `mesas` (`/mesas`) arranca el polling de ambos stores: muestra cada mesa con un `select` para cambiar su estado y, en las ocupadas, los pedidos activos con el estado de cada plato. Los **cocineros no ven las mesas**: el enlace «Mesas» se oculta para ese rol y un guard funcional en línea de la ruta los redirige a `/cocina`. Cocina, barra y salón muestran `Mesa {{ order.tableNumber ?? order.tableId }}`.
+
+En `web-admin`, `features/tables/` (listado, alta y edición de mesas, ruta `restaurants/:restaurantId/tables`) sigue el mismo patrón que `ingredients`.
 
 ### `web-clientes`: el patrón Store casi no se usa
 
-En `web-clientes` el patrón Store **no es la norma**: el único store real es `CartStore`, y es puramente local (sin HTTP) — vacía el carrito si añades un plato de otro restaurante, pero no envuelve ninguna llamada a la API.
+En `web-clientes` el patrón Store **no es la norma**: el único store real es `CartStore`, y es puramente local (sin HTTP) — vacía el carrito si añades un plato de otro restaurante, pero no envuelve ninguna llamada a la API. También guarda la **mesa elegida** (`selectTable()` / `table()`), que persiste en `sessionStorage` para sobrevivir a una recarga; `clear()` vacía los platos pero conserva la mesa.
+
+El flujo del cliente es **restaurante → mesa → carta**: la tarjeta del restaurante enlaza a `/restaurants/:id/mesa` (`table-selection.component.ts`), donde indica el número de personas, ve todas las mesas del restaurante (las no libres o sin capacidad suficiente salen deshabilitadas) y, al pulsar «Continuar a la carta», ocupa la mesa y navega a la carta. La carta redirige a `mesa` si no hay una mesa elegida de ese restaurante, y el pedido se envía con su `tableId`.
 
 Para todo lo demás (restaurantes, carta/platos, confirmación y consulta de pedidos) los componentes de `features/` inyectan el `*Service` correspondiente directamente y llaman a sus métodos con `.subscribe({ next, error })`, sin pasar por ningún store ni por `firstValueFrom`:
 
 - `restaurant-list.component.ts` → `RestaurantService.getAll()`
+- `table-selection.component.ts` → `TableService.getByRestaurant()` y `TableService.occupy()`
 - `restaurant-menu.component.ts` → `RestaurantService.getById()` y `DishService.getByRestaurant()`
 - `cart.component.ts` (`confirmOrder()`) → `OrderService.createOrder()`
 - `my-orders.component.ts` → `OrderService.getMyOrders()`, con **polling cada 10 s** mediante `setInterval`/`clearInterval` en el propio componente

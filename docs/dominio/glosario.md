@@ -15,7 +15,9 @@ Terminología del dominio y conceptos técnicos utilizados en el proyecto Restte
 | **Dish** | Plato de la carta de un restaurante. Tiene nombre, descripción, precio, categoría y puede estar disponible o no. |
 | **Ingredient** | Ingrediente utilizado en los platos. Tiene nombre, unidad de medida y stock actual. Pertenece a un restaurante. |
 | **DishIngredient** | Relación entre un plato y un ingrediente, con la cantidad necesaria. |
-| **Order** | Pedido realizado por un cliente. Contiene ítems (platos) y está asociado a un restaurante. |
+| **Table** (Mesa) | Mesa física de un restaurante. Tiene número (único en el restaurante), descripción opcional, capacidad (comensales) y estado. El cliente elige una libre con capacidad suficiente antes de ver la carta, y sus pedidos quedan asociados a ella. |
+| **Estado de mesa** | `libre`, `ocupada` o `reservada`. La mesa pasa a `ocupada` cuando el cliente continúa a la carta; solo un empleado la libera, cambiando el estado a mano. |
+| **Order** | Pedido realizado por un cliente. Contiene ítems (platos) y está asociado a un restaurante y, si se hizo desde una mesa, a ella (`tableId`). |
 | **OrderItem** | Línea de un pedido: un plato con cantidad, notas opcionales y estado. |
 
 Dos particularidades del modelo que conviene tener presentes:
@@ -77,7 +79,7 @@ Son los únicos valores que acepta `normalizeIngredientUnit()`. La entrada se no
 | **npm Workspaces** | Funcionalidad de npm para gestionar múltiples paquetes en un monorepo. |
 | **Arquitectura Hexagonal** | Patrón arquitectónico que separa el dominio de la infraestructura mediante puertos (interfaces) y adaptadores (implementaciones). |
 | **DDD (Domain-Driven Design)** | Enfoque de diseño que organiza el código alrededor de los dominios de negocio. |
-| **Bounded Context** | Límite conceptual dentro del cual un modelo de dominio es consistente. En Resttek solo **Employee** está implementado así (`src/contexts/employee/`); el resto de dominios usan una organización por capas. |
+| **Bounded Context** | Límite conceptual dentro del cual un modelo de dominio es consistente. En Resttek están implementados así **Employee** (`src/contexts/employee/`) y **Table** (`src/contexts/table/`), y es el estilo para los dominios nuevos; el resto de dominios usan una organización por capas. |
 
 ### Capas de la API
 
@@ -95,10 +97,10 @@ En `restaurant`, `dish`, `ingredient` y `order` la separación equivalente es po
 
 | Patrón | Descripción | Ejemplo en Resttek |
 | --- | --- | --- |
-| **Entity** | Objeto con identidad única y comportamiento propio. | `Employee` (la única). `Restaurant`, `Dish`, `Ingredient` y `Order` son `interface` planas |
-| **Value Object** | Objeto inmutable definido por su valor. | `Email`, `Role` |
-| **Repository** | Abstracción de persistencia. | `IEmployeeRepository`, `RestaurantRepository` |
-| **Use Case** | Acción de negocio específica, una clase con `execute()`. | `LoginUseCase`, `CreateEmployeeUseCase`, `RegisterClientUseCase` |
+| **Entity** | Objeto con identidad única y comportamiento propio. | `Employee` y `Table`. `Restaurant`, `Dish`, `Ingredient` y `Order` son `interface` planas |
+| **Value Object** | Objeto inmutable definido por su valor. | `Email`, `Role`, `TableStatus`, `TableNumber`, `TableCapacity` |
+| **Repository** | Abstracción de persistencia. | `IEmployeeRepository`, `ITableRepository`, `RestaurantRepository` |
+| **Use Case** | Acción de negocio específica, una clase con `execute()`. | `LoginUseCase`, `CreateEmployeeUseCase`, `RegisterClientUseCase`, `OccupyTableUseCase` |
 | **Service** | Equivalente al caso de uso fuera de `employee`: una clase con varios métodos. | `RestaurantService`, `DishService`, `OrderService` |
 | **DTO** | Objeto para transferir datos entre capas. | `CreateRestaurantDTO`, `LoginDTO` |
 | **Factory Method** | Método estático para crear instancias con validación. | `Employee.create()` |

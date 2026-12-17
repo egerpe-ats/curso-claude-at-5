@@ -8,13 +8,14 @@ En su interior conviven **dos estilos arquitectónicos**. Conocer cuál aplica a
 
 ## Los dos estilos
 
-### 1. Hexagonal + DDD → solo el contexto `employee`
+### 1. Hexagonal + DDD → contextos `employee` y `table` (y los dominios nuevos)
 
-`src/contexts/` es el único sitio donde se aplica arquitectura hexagonal (Ports & Adapters) con DDD. Contiene dos carpetas:
+`src/contexts/` es el único sitio donde se aplica arquitectura hexagonal (Ports & Adapters) con DDD. **Es el estilo que deben seguir los dominios nuevos.** Contiene tres carpetas:
 
 ```
 src/contexts/
 ├── employee/        → Empleados, auth, roles
+├── table/           → Mesas de los restaurantes (mismas tres capas que employee)
 └── shared/          → Value objects y utilidades HTTP comunes
 ```
 
@@ -49,11 +50,35 @@ contexts/employee/
         └── restaurant-employee.routes.ts
 ```
 
+El contexto `table` tiene la misma estructura:
+
+```
+contexts/table/
+├── domain/
+│   ├── Table.ts                 → entidad: constructor privado + Table.create(), con updateDetails(), changeStatus() y occupy()
+│   ├── ITableRepository.ts      → incluye occupyIfFree() para ocupar de forma atómica
+│   └── value-objects/
+│       ├── TableStatus.ts       → libre | ocupada | reservada (isFree(), TableStatus.libre())
+│       ├── TableNumber.ts       → entero ≥ 1
+│       └── TableCapacity.ts     → entero ≥ 1 (fits(people))
+├── application/
+│   ├── CreateTableUseCase.ts, UpdateTableUseCase.ts, DeleteTableUseCase.ts
+│   ├── ListTablesUseCase.ts, GetTableUseCase.ts
+│   ├── ChangeTableStatusUseCase.ts, OccupyTableUseCase.ts
+│   └── mocks/MockTableRepository.ts
+└── infrastructure/
+    ├── SqliteTableRepository.ts
+    └── http/
+        ├── TableController.ts, dependencies.ts
+        ├── table.routes.ts          → /restaurants/:restaurantId/tables
+        └── table.public.routes.ts   → /public/restaurants/:restaurantId/tables
+```
+
 `contexts/shared/` no es un bounded context de negocio: contiene el value object `Email` y los middlewares y el `errorHandler` de Express.
 
 ### 2. Por capas → `restaurant`, `dish`, `ingredient`, `order`
 
-El resto de dominios **no** usan bounded contexts. Se organizan en carpetas transversales por tipo de fichero:
+Los dominios **anteriores** al contexto `table` no usan bounded contexts y no se han migrado. Se organizan en carpetas transversales por tipo de fichero:
 
 ```
 src/
@@ -70,11 +95,11 @@ Con un fichero por dominio en cada carpeta: `models/dish.model.ts`, `services/di
 
 ---
 
-## Capa de Dominio (contexto `employee`)
+## Capa de Dominio (contextos `employee` y `table`)
 
 ### Entidades
 
-`Employee` es la **única entidad de dominio** del proyecto. Patrón: **constructor privado + factory method `create()`**:
+`Employee` y `Table` son las **entidades de dominio** del proyecto (los demás dominios usan `interface` planas). `Table` además tiene comportamiento propio: `updateDetails()`, `changeStatus()` y `occupy()` (que valida personas y capacidad y exige que esté libre). Patrón: **constructor privado + factory method `create()`**, aquí con `Employee`:
 
 ```tsx
 export class Employee {
@@ -108,12 +133,15 @@ export class Employee {
 
 ### Value Objects
 
-Solo existen **dos clases** Value Object:
+Hay **cinco clases** Value Object:
 
 | Value Object | Ubicación | Validación |
 | --- | --- | --- |
 | `Email` | `contexts/shared/domain/value-objects/Email.ts` | Formato email (regex) |
 | `Role` | `contexts/employee/domain/value-objects/Role.ts` | admin, manager, camarero, cocinero, cliente |
+| `TableStatus` | `contexts/table/domain/value-objects/TableStatus.ts` | libre, ocupada, reservada |
+| `TableNumber` | `contexts/table/domain/value-objects/TableNumber.ts` | Entero ≥ 1 |
+| `TableCapacity` | `contexts/table/domain/value-objects/TableCapacity.ts` | Entero ≥ 1 |
 
 Los demás conceptos que podrían ser Value Objects **no están implementados como clases**, sino como tipo unión + función de normalización en `models/`:
 
@@ -128,7 +156,7 @@ Las funciones `normalizeX()` hacen `trim()` + `toLowerCase()` y lanzan el error 
 
 ### Interfaces de Repositorio
 
-El prefijo `I` **solo** se usa en el contexto `employee` (`IEmployeeRepository`, `IAuthService`). En la capa por capas la interfaz va sin prefijo y convive con su implementación en el mismo fichero:
+El prefijo `I` **solo** se usa en los contextos hexagonales `employee` y `table` (`IEmployeeRepository`, `IAuthService`, `ITableRepository`). En la capa por capas la interfaz va sin prefijo y convive con su implementación en el mismo fichero:
 
 ```tsx
 // repositories/restaurant.repository.ts
@@ -145,9 +173,9 @@ export class SqliteRestaurantRepository implements RestaurantRepository { /* ...
 
 ## Capa de Aplicación
 
-### Casos de Uso (solo `employee`)
+### Casos de Uso (`employee` y `table`)
 
-Clase con un único método `execute()`. Dependencias por **inyección de constructor**. Solo hay tres:
+Clase con un único método `execute()`. Dependencias por **inyección de constructor**. El contexto `table` tiene siete (`CreateTableUseCase`, `UpdateTableUseCase`, `DeleteTableUseCase`, `ListTablesUseCase`, `GetTableUseCase`, `ChangeTableStatusUseCase` y `OccupyTableUseCase`). Los de `employee` son tres:
 
 | Caso de uso | Qué hace |
 | --- | --- |
@@ -272,6 +300,7 @@ Todos cuelgan de `/api/v1`. La columna **Roles** indica qué valores de `req.use
 | `GET` | `/api/v1/public/restaurants` | Listado de restaurantes para la app de clientes |
 | `GET` | `/api/v1/public/restaurants/:id` | Detalle de restaurante |
 | `GET` | `/api/v1/public/restaurants/:restaurantId/dishes` | Carta pública del restaurante |
+| `GET` | `/api/v1/public/restaurants/:restaurantId/tables` | Mesas del restaurante ordenadas por número, con `{ id, number, description, capacity, status }` (todas, con su estado; el filtro por personas lo hace la app) |
 
 ### Restaurantes
 
@@ -310,6 +339,22 @@ Todos cuelgan de `/api/v1`. La columna **Roles** indica qué valores de `req.use
 
 Los ingredientes son **más restrictivos** que los platos: solo `admin` puede crear, editar o borrar.
 
+### Mesas
+
+| Método | Ruta | Roles |
+| --- | --- | --- |
+| `POST` | `/api/v1/restaurants/:restaurantId/tables` | admin, manager |
+| `GET` | `/api/v1/restaurants/:restaurantId/tables` | admin, manager, camarero |
+| `GET` | `/api/v1/restaurants/:restaurantId/tables/:id` | admin, manager, camarero |
+| `PUT` | `/api/v1/restaurants/:restaurantId/tables/:id` | admin, manager |
+| `DELETE` | `/api/v1/restaurants/:restaurantId/tables/:id` | admin, manager — 204; 409 si la mesa está ocupada |
+| `PATCH` | `/api/v1/restaurants/:restaurantId/tables/:id/status` | admin, manager, camarero — cuerpo `{ status }` |
+| `POST` | `/api/v1/restaurants/:restaurantId/tables/:id/occupy` | cliente — cuerpo `{ people }` |
+
+El `cocinero` **no** puede ver ni cambiar las mesas (403). Una mesa tiene `id`, `restaurantId`, `number` (único por restaurante), `description` (opcional), `capacity`, `status` (`libre`, `ocupada`, `reservada`), `createdAt` y `updatedAt`.
+
+`POST .../occupy` es lo que hace el cliente al pulsar «Continuar a la carta». La entidad valida que `people` sea un entero ≥ 1 y no supere la capacidad (400), y el repositorio la marca `ocupada` solo si sigue `libre` (`UPDATE ... WHERE status = 'libre'`). Si otro cliente la ocupó antes, responde 409. Las mesas se liberan **solo a mano** (`PATCH .../status`); no hay liberación automática. Un `PATCH` de estado no comprueba el estado anterior, así que un empleado puede pasar una mesa a cualquier estado.
+
 ### Pedidos
 
 | Método | Ruta | Roles |
@@ -323,6 +368,8 @@ Los ingredientes son **más restrictivos** que los platos: solo `admin` puede cr
 Ninguna ruta de pedidos aplica `authorize()`: cualquier usuario autenticado puede cambiar el estado de cualquier ítem.
 
 `GET /orders/active` devuelve los pedidos del restaurante que tengan **al menos un ítem** en estado distinto de `entregado`.
+
+Los pedidos que se devuelven incluyen `tableId` y `tableNumber` (el número de la mesa, o `null` si el pedido no tiene mesa o la mesa no existe). `POST /orders` **no** valida que el `tableId` exista, sea del restaurante o esté ocupada.
 
 Al crear un pedido, el servicio **expande las cantidades**: un ítem con `quantity: 3` se guarda como 3 filas de `order_items` con `quantity: 1` cada una, para poder seguir el estado de cada unidad por separado.
 
@@ -345,7 +392,8 @@ Ambos responden directamente, sin pasar por el `errorHandler`.
 
 Jerarquía: `Error` → `AppError` (abstracta) → errores específicos en `errors/DomainErrors.ts`. `AppError` asigna `this.name = this.constructor.name`, y el `errorHandler` decide el código HTTP a partir de ese nombre:
 
-- **404**: `EmployeeNotFoundError`, `RestaurantNotFoundError`, `IngredientNotFoundError`, `DishNotFoundError`
+- **404**: `EmployeeNotFoundError`, `RestaurantNotFoundError`, `IngredientNotFoundError`, `DishNotFoundError`, `TableNotFoundError`
+- **409**: `TableNumberAlreadyExistsError`, `TableNotAvailableError`, `TableOccupiedError`
 - **401**: `InvalidCredentialsError`
 - **400**: cualquier otro `AppError`
 - **500**: errores no controlados
@@ -367,6 +415,7 @@ Definidos en `tsconfig.json` (`baseUrl: ./src`). En tiempo de ejecución los res
 | `@errors/*` | `src/errors/*` |
 | `@shared/*` | `src/contexts/shared/*` |
 | `@employee/*` | `src/contexts/employee/*` |
+| `@table/*` | `src/contexts/table/*` |
 | `@models/*` | `src/models/*` |
 | `@repositories/*` | `src/repositories/*` |
 | `@services/*` | `src/services/*` |
