@@ -17,13 +17,45 @@ export interface CartItem {
   notes: string
 }
 
+export interface SelectedTable {
+  restaurantId: string
+  tableId: string
+  number: number
+  people: number
+}
+
+const TABLE_STORAGE_KEY = 'resttek.selectedTable'
+
+function loadStoredTable(): SelectedTable | null {
+  try {
+    const raw = sessionStorage.getItem(TABLE_STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as SelectedTable) : null
+  } catch {
+    return null
+  }
+}
+
+function storeTable(table: SelectedTable | null): void {
+  try {
+    if (table) {
+      sessionStorage.setItem(TABLE_STORAGE_KEY, JSON.stringify(table))
+    } else {
+      sessionStorage.removeItem(TABLE_STORAGE_KEY)
+    }
+  } catch {
+    // sessionStorage no disponible: la mesa solo vive en memoria
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class CartStore {
   private readonly _items = signal<CartItem[]>([])
   private readonly _restaurantId = signal<string | null>(null)
+  private readonly _table = signal<SelectedTable | null>(loadStoredTable())
 
   readonly items = this._items.asReadonly()
   readonly restaurantId = this._restaurantId.asReadonly()
+  readonly table = this._table.asReadonly()
 
   readonly total = computed(() =>
     this._items().reduce((sum, item) => sum + item.dish.price * item.quantity, 0)
@@ -55,6 +87,16 @@ export class CartStore {
     }
   }
 
+  selectTable(table: SelectedTable): void {
+    this._table.set(table)
+    storeTable(table)
+  }
+
+  clearTable(): void {
+    this._table.set(null)
+    storeTable(null)
+  }
+
   removeItem(dishId: string): void {
     const items = this._items().filter(item => item.dish.id !== dishId)
     this._items.set(items)
@@ -74,6 +116,7 @@ export class CartStore {
     this._items.set(items)
   }
 
+  // Vacía los platos pero conserva la mesa, para poder seguir pidiendo
   clear(): void {
     this._items.set([])
     this._restaurantId.set(null)
