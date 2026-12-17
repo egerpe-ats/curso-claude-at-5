@@ -1,7 +1,7 @@
-import { Component, inject, signal } from '@angular/core'
+import { Component, inject, signal, computed } from '@angular/core'
 import { Router, RouterLink } from '@angular/router'
 import { DecimalPipe } from '@angular/common'
-import { CartStore } from '../../core/store/cart.store'
+import { CartStore, SelectedTable } from '../../core/store/cart.store'
 import { OrderService } from '../../core/services/order.service'
 
 @Component({
@@ -45,6 +45,12 @@ import { OrderService } from '../../core/services/order.service'
 
           <aside class="order-summary card">
             <h3>Resumen</h3>
+            @if (orderTable(); as table) {
+              <div class="summary-row">
+                <span>Mesa</span>
+                <span>M{{ table.number }} · {{ table.people }} {{ table.people === 1 ? 'persona' : 'personas' }}</span>
+              </div>
+            }
             <div class="summary-row">
               <span>Items ({{ cartStore.itemCount() }})</span>
               <span>{{ cartStore.total() | number:'1.2-2' }} €</span>
@@ -174,6 +180,12 @@ export class CartComponent {
   private readonly router = inject(Router)
 
   readonly loading = signal(false)
+
+  // Mesa elegida, solo si es del restaurante del carrito
+  readonly orderTable = computed<SelectedTable | null>(() => {
+    const table = this.cartStore.table()
+    return table && table.restaurantId === this.cartStore.restaurantId() ? table : null
+  })
   readonly error = signal<string | null>(null)
 
   increment(dishId: string): void {
@@ -207,7 +219,7 @@ export class CartComponent {
       notes: item.notes || null
     }))
 
-    this.orderService.createOrder(restaurantId, items).subscribe({
+    this.orderService.createOrder(restaurantId, this.orderTable()?.tableId ?? null, items).subscribe({
       next: (order) => {
         this.cartStore.clear()
         this.router.navigate(['/orders', order.id])
