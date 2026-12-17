@@ -197,3 +197,15 @@ export class TableNotAvailableError extends AppError {
     super('The table is not available')
   }
 }
+
+export class TableNumberAlreadyExistsError extends AppError {
+  constructor() {
+    super('A table with that number already exists in this restaurant')
+  }
+}
+
+export class TableNotFoundError extends AppError {
+  constructor() {
+    super('Table not found')
+  }
+}
