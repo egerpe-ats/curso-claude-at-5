@@ -6,6 +6,7 @@ import { GetTableUseCase } from '@table/application/GetTableUseCase.js'
 import { UpdateTableUseCase } from '@table/application/UpdateTableUseCase.js'
 import { DeleteTableUseCase } from '@table/application/DeleteTableUseCase.js'
 import { ChangeTableStatusUseCase } from '@table/application/ChangeTableStatusUseCase.js'
+import { OccupyTableUseCase } from '@table/application/OccupyTableUseCase.js'
 import { TableController } from '@table/infrastructure/http/TableController.js'
 
 const tableRepository = new SqliteTableRepository(dbConfig)
@@ -15,6 +16,7 @@ const getTableUseCase = new GetTableUseCase(tableRepository)
 const updateTableUseCase = new UpdateTableUseCase(tableRepository)
 const deleteTableUseCase = new DeleteTableUseCase(tableRepository)
 const changeTableStatusUseCase = new ChangeTableStatusUseCase(tableRepository)
+const occupyTableUseCase = new OccupyTableUseCase(tableRepository)
 
 export const tableController = new TableController(
     createTableUseCase,
@@ -22,5 +24,6 @@ export const tableController = new TableController(
     getTableUseCase,
     updateTableUseCase,
     deleteTableUseCase,
-    changeTableStatusUseCase
+    changeTableStatusUseCase,
+    occupyTableUseCase
 )

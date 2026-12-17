@@ -6,6 +6,7 @@ import type { GetTableUseCase } from '@table/application/GetTableUseCase.js'
 import type { UpdateTableUseCase } from '@table/application/UpdateTableUseCase.js'
 import type { DeleteTableUseCase } from '@table/application/DeleteTableUseCase.js'
 import type { ChangeTableStatusUseCase } from '@table/application/ChangeTableStatusUseCase.js'
+import type { OccupyTableUseCase } from '@table/application/OccupyTableUseCase.js'
 
 export const toJSON = (table: Table) => ({
     id: table.id,
@@ -25,7 +26,8 @@ export class TableController {
         private getTableUseCase: GetTableUseCase,
         private updateTableUseCase: UpdateTableUseCase,
         private deleteTableUseCase: DeleteTableUseCase,
-        private changeTableStatusUseCase: ChangeTableStatusUseCase
+        private changeTableStatusUseCase: ChangeTableStatusUseCase,
+        private occupyTableUseCase: OccupyTableUseCase
     ) {}
 
     create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -100,6 +102,34 @@ export class TableController {
                 restaurantId: req.params['restaurantId'] as string,
                 id: req.params['id'] as string,
                 status: req.body?.status
+            })
+            res.status(200).json(toJSON(table))
+        } catch (error) {
+            next(error)
+        }
+    }
+
+    listPublic = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const tables = await this.listTablesUseCase.execute(req.params['restaurantId'] as string)
+            res.status(200).json(tables.map(table => ({
+                id: table.id,
+                number: table.number,
+                description: table.description,
+                capacity: table.capacity,
+                status: table.status
+            })))
+        } catch (error) {
+            next(error)
+        }
+    }
+
+    occupy = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const table = await this.occupyTableUseCase.execute({
+                restaurantId: req.params['restaurantId'] as string,
+                id: req.params['id'] as string,
+                people: req.body?.people
             })
             res.status(200).json(toJSON(table))
         } catch (error) {
