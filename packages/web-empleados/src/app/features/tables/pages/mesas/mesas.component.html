@@ -1,0 +1,53 @@
+<div class="page-header">
+  <h1>Mesas</h1>
+  @if (tableStore.tables().length > 0) {
+    <span class="tables-summary">
+      {{ tableStore.tables().length }} {{ tableStore.tables().length === 1 ? 'mesa' : 'mesas' }} · {{ freeCount() }} {{ freeCount() === 1 ? 'libre' : 'libres' }}
+    </span>
+  }
+</div>
+
+@if (tableStore.loading() && tableStore.tables().length === 0) {
+  <div class="spinner"></div>
+}
+
+@if (tableStore.error()) {
+  <div class="alert-error" role="alert">{{ tableStore.error() }}</div>
+}
+
+@if (!tableStore.loading() || tableStore.tables().length > 0) {
+  @if (tableStore.tables().length === 0) {
+    <div class="empty-state">
+      <p>Este restaurante no tiene mesas</p>
+    </div>
+  } @else {
+    <div class="tables-grid">
+      @for (table of tableStore.tables(); track table.id) {
+        <div class="table-card">
+          <div class="table-header">
+            <span class="table-number">Mesa {{ table.number }}</span>
+            <span [class]="getStatusClass(table.status)">{{ table.status }}</span>
+          </div>
+          <div class="table-body">
+            <span class="table-capacity">Capacidad: {{ table.capacity }} {{ table.capacity === 1 ? 'persona' : 'personas' }}</span>
+            @if (table.description) {
+              <span class="table-description">{{ table.description }}</span>
+            }
+            <div class="form-group">
+              <label [for]="'status-' + table.id">Estado de la mesa {{ table.number }}</label>
+              <select
+                class="form-control"
+                [id]="'status-' + table.id"
+                (change)="changeStatus(table, $event)"
+              >
+                @for (status of statuses; track status) {
+                  <option [value]="status" [selected]="status === table.status">{{ status }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+}

@@ -1,0 +1,44 @@
+import { Component, inject, computed, OnInit, OnDestroy } from '@angular/core';
+import { AuthStore } from '@resttek/web-shared';
+import { TableStore } from '../../store/table.store';
+import { Table, TableStatus } from '../../models/table.model';
+
+@Component({
+  selector: 'app-mesas',
+  standalone: true,
+  templateUrl: './mesas.component.html',
+  styleUrl: './mesas.component.css'
+})
+export class MesasComponent implements OnInit, OnDestroy {
+  private readonly authStore = inject(AuthStore);
+  readonly tableStore = inject(TableStore);
+
+  readonly statuses: TableStatus[] = ['libre', 'ocupada', 'reservada'];
+
+  readonly freeCount = computed(
+    () => this.tableStore.tables().filter(table => table.status === 'libre').length
+  );
+
+  ngOnInit(): void {
+    const restaurantId = this.authStore.user()?.restaurantId;
+    if (restaurantId) {
+      this.tableStore.startPolling(restaurantId);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.tableStore.stopPolling();
+  }
+
+  changeStatus(table: Table, event: Event): void {
+    const restaurantId = this.authStore.user()?.restaurantId;
+    const status = (event.target as HTMLSelectElement).value as TableStatus;
+    if (restaurantId && status !== table.status) {
+      this.tableStore.updateStatus(restaurantId, table.id, status);
+    }
+  }
+
+  getStatusClass(status: string): string {
+    return `badge badge-${status}`;
+  }
+}
