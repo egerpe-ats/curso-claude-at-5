@@ -2,7 +2,12 @@ import { TableStatus } from '@table/domain/value-objects/TableStatus.js'
 import type { TableStatusType } from '@table/domain/value-objects/TableStatus.js'
 import { TableNumber } from '@table/domain/value-objects/TableNumber.js'
 import { TableCapacity } from '@table/domain/value-objects/TableCapacity.js'
-import { RestaurantIdRequiredError } from '@errors/DomainErrors.js'
+import {
+    RestaurantIdRequiredError,
+    InvalidPeopleCountError,
+    TableCapacityExceededError,
+    TableNotAvailableError
+} from '@errors/DomainErrors.js'
 
 export interface TableProps {
     id: string
@@ -13,6 +18,13 @@ export interface TableProps {
     status?: string
     createdAt?: string
     updatedAt?: string
+}
+
+export interface TableDetails {
+    number: number
+    description?: string | null
+    capacity: number
+    status: string
 }
 
 export class Table {
@@ -69,6 +81,45 @@ export class Table {
         if (typeof description !== 'string') return null
         const trimmed = description.trim()
         return trimmed === '' ? null : trimmed
+    }
+
+    public updateDetails(details: TableDetails): void {
+        const number = new TableNumber(details.number)
+        const capacity = new TableCapacity(details.capacity)
+        const status = new TableStatus(details.status)
+
+        this._number = number
+        this._description = Table.normalizeDescription(details.description)
+        this._capacity = capacity
+        this._status = status
+        this.touch()
+    }
+
+    public changeStatus(status: string): void {
+        this._status = new TableStatus(status)
+        this.touch()
+    }
+
+    public occupy(people: number): void {
+        if (typeof people !== 'number' || !Number.isInteger(people) || people < 1) {
+            throw new InvalidPeopleCountError()
+        }
+        if (!this._capacity.fits(people)) {
+            throw new TableCapacityExceededError()
+        }
+        if (!this._status.isFree()) {
+            throw new TableNotAvailableError()
+        }
+        this._status = new TableStatus('ocupada')
+        this.touch()
+    }
+
+    public isOccupied(): boolean {
+        return this._status.getValue() === 'ocupada'
+    }
+
+    private touch(): void {
+        this._updatedAt = new Date().toISOString()
     }
 
     get id(): string { return this._id }

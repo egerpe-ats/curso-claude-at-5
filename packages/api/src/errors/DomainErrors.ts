@@ -179,3 +179,21 @@ export class InvalidTableCapacityError extends AppError {
     super('Table capacity must be an integer greater than or equal to 1')
   }
 }
+
+export class InvalidPeopleCountError extends AppError {
+  constructor() {
+    super('Number of people must be an integer greater than or equal to 1')
+  }
+}
+
+export class TableCapacityExceededError extends AppError {
+  constructor() {
+    super('The number of people exceeds the table capacity')
+  }
+}
+
+export class TableNotAvailableError extends AppError {
+  constructor() {
+    super('The table is not available')
+  }
+}
